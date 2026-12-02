@@ -122,9 +122,18 @@ FlutterFire provides `firebase_core` and `firebase_messaging`.
 desugaring. The existing `permission_handler` package opens system settings.
 
 Resolved package versions are `firebase_core 4.12.1`,
-`firebase_messaging 16.4.3`, `flutter_local_notifications 20.1.0`, and
+`firebase_messaging 16.4.3`, `flutter_local_notifications 22.3.3`, and
 `package_info_plus 9.0.1`. Their bundled licences were inspected and are
 permissive BSD-style licences. No donor source was copied into CareNet.
+
+The foreground-notification upgrade is paired with `timezone 0.11.2`, whose
+bundled IANA database includes 2026e. No dependency override or manual UTC offset
+conversion is used. Booking continues to render backend-owned UTC instants in
+the professional's IANA zone; recurrence and requestability remain backend-owned.
+The existing named-argument notification adapter needs no API adaptation.
+Analysis and all 1,453 Flutter tests pass with these resolved versions. Native
+build/CI and physical notification delivery remain separate verification gates;
+the dependency update does not repeat or replace earlier device evidence.
 
 ## Verification boundary
 

@@ -163,6 +163,13 @@ class EducationStudioController extends ChangeNotifier {
           _notify();
         },
       );
+      if (_disposed || cancelToken.isCancelled) {
+        throw DioException(
+          requestOptions: RequestOptions(path: ''),
+          type: DioExceptionType.cancel,
+          message: 'Video upload cancelled.',
+        );
+      }
       _replaceWhere(
         contentId,
         (item) => EducationContent(

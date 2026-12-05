@@ -75,6 +75,10 @@ in the client; the backend additionally validates media format, duration,
 resolution, metadata, and private storage. Client checks are convenience only.
 An upload is described as complete only after the backend returns a valid
 receipt. Failed uploads retain the server-owned draft for retry.
+If cancellation or studio disposal happens while the upload response is pending,
+the controller ignores any late receipt: it must not report success or mutate
+the locally displayed draft. This protects client state only; it does not prove
+that the server stopped processing or removed an uploaded object.
 
 The author sees backend statuses as Draft, In review, Approved, Changes needed,
 and Archived. Submitting changes content to `PENDING_REVIEW`; it does not

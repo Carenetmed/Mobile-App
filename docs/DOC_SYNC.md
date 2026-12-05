@@ -25,6 +25,19 @@ proof passed, not published shorts/mobile playback. No migration/public content
 was activated. See
 `PHASE_1_OPERATIONAL_READINESS.md` for exact evidence and remaining gates.
 
+## APP-P1-095 Scoped Proof (SOURCE COMPLETE; REVIEW PENDING)
+
+Education Studio now treats upload cancellation and controller disposal as
+authoritative over a delayed repository receipt. The focused controller tests
+prove no false success or local draft mutation after a late response, and that a
+new upload can start after cancellation settles. They do not prove remote
+request termination or storage cleanup; real upload/device acceptance remains
+separate. Based on `8009116c116704c050746dd3a99ee58cd214e18b`, the controller
+test baseline was 12; two focused regressions raise it to 14. The late-response
+regression failed before the controller guard and passes with it; focused
+analysis and `git diff --check` pass. Source is complete, pending parent review
+and full mobile verification.
+
 ### Earlier Mobile Checkpoints
 
 Previous Mobile integration was `d97e781194845427b2a996424e583f14f56031b3` after

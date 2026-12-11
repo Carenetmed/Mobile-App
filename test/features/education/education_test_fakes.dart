@@ -26,6 +26,7 @@ class FakeEducationContentDataSource implements EducationContentDataSource {
   Completer<void>? listGate;
   final List<Completer<void>?> listGates = <Completer<void>?>[];
   Completer<EducationContent>? createGate;
+  Completer<EducationVideoUploadReceipt>? uploadGate;
 
   @override
   Future<List<EducationContent>> listMine({CancelToken? cancelToken}) async {
@@ -119,6 +120,12 @@ class FakeEducationContentDataSource implements EducationContentDataSource {
     uploadCalls++;
     onProgress?.call(1);
     final item = items.firstWhere((value) => value.id == contentId);
+    final receipt = EducationVideoUploadReceipt(
+      id: contentId,
+      status: item.status,
+      durationMs: 30000,
+    );
+    if (uploadGate != null) return uploadGate!.future;
     final index = items.indexOf(item);
     items[index] = EducationContent(
       id: item.id,
@@ -134,11 +141,7 @@ class FakeEducationContentDataSource implements EducationContentDataSource {
       submittedAt: item.submittedAt,
       publishedAt: item.publishedAt,
     );
-    return EducationVideoUploadReceipt(
-      id: contentId,
-      status: item.status,
-      durationMs: 30000,
-    );
+    return receipt;
   }
 
   @override

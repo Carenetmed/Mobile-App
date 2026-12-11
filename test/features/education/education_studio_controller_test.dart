@@ -240,6 +240,95 @@ void main() {
       expect(controller.items, isEmpty);
     });
 
+    test('cancelled upload ignores a late successful response', () async {
+      final rejected = educationContent(
+        type: EducationContentType.shortVideo,
+        status: 'REJECTED',
+        body: null,
+        caption: 'A short caption',
+      );
+      final source = FakeEducationContentDataSource(<EducationContent>[
+        rejected,
+      ])..uploadGate = Completer<EducationVideoUploadReceipt>();
+      final controller = EducationStudioController(source);
+      await controller.load();
+
+      final pending = controller.uploadVideo(
+        contentId: rejected.id,
+        fileName: 'clip.mp4',
+        bytes: Uint8List.fromList(<int>[1, 2]),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.isMutating, isTrue);
+      expect(controller.uploadProgress, 1);
+
+      controller.cancelUpload();
+      source.uploadGate!.complete(
+        EducationVideoUploadReceipt(
+          id: rejected.id,
+          status: 'REJECTED',
+          durationMs: 30000,
+        ),
+      );
+      final uploaded = await pending;
+
+      expect(uploaded, isFalse);
+      expect(controller.items.single.mediaDurationMs, isNull);
+      expect(controller.notice, isNull);
+      expect(controller.actionError, contains('cancelled'));
+      expect(controller.uploadProgress, 0);
+      expect(controller.isMutating, isFalse);
+
+      source.uploadGate = null;
+      expect(
+        await controller.uploadVideo(
+          contentId: rejected.id,
+          fileName: 'clip.mp4',
+          bytes: Uint8List.fromList(<int>[1, 2]),
+        ),
+        isTrue,
+      );
+      expect(source.uploadCalls, 2);
+      controller.dispose();
+    });
+
+    test('disposed studio ignores a late successful upload response', () async {
+      final rejected = educationContent(
+        type: EducationContentType.shortVideo,
+        status: 'REJECTED',
+        body: null,
+        caption: 'A short caption',
+      );
+      final source = FakeEducationContentDataSource(<EducationContent>[
+        rejected,
+      ])..uploadGate = Completer<EducationVideoUploadReceipt>();
+      final controller = EducationStudioController(source);
+      var notifications = 0;
+      controller.addListener(() => notifications++);
+      await controller.load();
+
+      final pending = controller.uploadVideo(
+        contentId: rejected.id,
+        fileName: 'clip.mp4',
+        bytes: Uint8List.fromList(<int>[1, 2]),
+      );
+      await Future<void>.delayed(Duration.zero);
+      final beforeDispose = notifications;
+      controller.dispose();
+      source.uploadGate!.complete(
+        EducationVideoUploadReceipt(
+          id: rejected.id,
+          status: 'REJECTED',
+          durationMs: 30000,
+        ),
+      );
+
+      expect(await pending, isFalse);
+      expect(controller.items.single.mediaDurationMs, isNull);
+      expect(controller.notice, isNull);
+      expect(notifications, beforeDispose);
+    });
+
     test(
       'uploaded video retains rejected lifecycle until resubmission',
       () async {

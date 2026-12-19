@@ -1,6 +1,19 @@
 # Codebase status
 
-## Current Activity (2026-11-13)
+## Current Booking Copy Repair (2026-12-19)
+
+Within APP-READY-082, professional detail replaces engineering-facing time-copy
+with `30-minute appointments`. The canonical backend intervals, fixed duration,
+selection, authentication, idempotency and REQUESTED lifecycle are unchanged.
+One existing widget test is strengthened; no test-inventory change is expected.
+Base is integration8d8a0aa. Local analysis has no issues and all1,455 tests pass,
+with24 focused booking/documentation tests and independent review passed.
+The PR owns Android-build and final CI/merge evidence; no test-count change.
+No dependency, native, backend, provider, cloud or route changes are included.
+Broader release/device/retention and final Paystack gates remain open. Earlier
+dated operational checkpoints below must not override later accepted proof.
+
+## Earlier Activity (2026-11-13)
 
 APP-P1-007 doctor authoring and APP-P1-007B patient education reader are merged
 through mobile PRs #284 and #285. Current integration is

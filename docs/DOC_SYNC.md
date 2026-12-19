@@ -1,6 +1,17 @@
 # Documentation sync index
 
-## Current Readiness Reconciliation (2026-11-13)
+## APP-READY-082 Booking Copy (2026-12-19)
+
+The professional-detail screen shows `30-minute appointments` rather than
+describing time generation/revalidation. The existing canonical-detail widget
+test gains positive/negative copy assertions; expected test count is unchanged.
+Only that widget/test and the handoff, codebase status and booking contract are
+affected. Runtime authority, routes, native files and dependencies are unchanged.
+Matching Flutter3.41.5 analysis and all1,455 tests passed, plus24 targeted tests,
+formatting/lockfile/diff checks and independent review. The PR owns Android-build
+and final CI/merge proof; parent readiness remains partial.
+
+## Earlier Readiness Reconciliation (2026-11-13)
 
 Current Mobile integration is `0406f53da7e5a7e53fcd31a1767226c1255bb545` after
 PR #289, reviewed head `9155c58703d746bbd46827ee9ee25fd029848691`. PR CI

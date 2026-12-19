@@ -533,11 +533,7 @@ class _RequestableTimesSectionState extends State<_RequestableTimesSection> {
             label: 'Available appointment times',
           ),
           SizedBox(height: 8.h),
-          Text(
-            'Times are generated and rechecked by CareNet. '
-            'Appointments are 30 minutes.',
-            style: _supportStyle(),
-          ),
+          Text('30-minute appointments', style: _supportStyle()),
           SizedBox(height: 14.h),
           Text('Consultation type', style: _labelStyle()),
           SizedBox(height: 8.h),

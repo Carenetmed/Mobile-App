@@ -1,6 +1,27 @@
 # AI handoff - read this first
 
-## Current Verified Checkpoint (2026-11-13)
+## Current Copy Repair Within APP-READY-082 (2026-12-19)
+
+Base integration is `8d8a0aad208e563e250a82105e781a50f1867251` after PR297;
+its exact-head Flutter CI48687327825 passed. The approved readiness program
+explicitly calls for patient-facing copy instead of engineering explanations.
+The active professional-detail screen now labels its existing fixed duration
+`30-minute appointments`. Its existing backend-time widget regression asserts
+that label and absence of the old generation/revalidation sentence. Expected
+test-inventory delta is zero; no booking, timezone, API, role, payment, navigation,
+dependency or native behavior changes. Local Flutter3.41.5 analysis has no issues;
+all1,455 tests and24 targeted booking/documentation tests passed. Formatting,
+lockfile and diff checks pass; independent source review passed. The local debug
+build and GitHub delivery proof are recorded separately in the PR; source
+wording does not establish signed-artifact or physical-device acceptance.
+
+APP-READY-082 remains the sole NEXT parent task, not a completed readiness
+program. The older task-table observations and dated checkpoints below are
+historical, not instructions to redo accepted admin/PDF, doctor-video,
+booking/acceptance or messaging work. Backend PR243 and its proof trail own the
+later erasure source delivery; do not infer live cleanup or production approval.
+
+## Earlier Verified Checkpoint (2026-11-13)
 
 Mobile integration is `0406f53da7e5a7e53fcd31a1767226c1255bb545` after mobile
 PR #289. Reviewed head `9155c58703d746bbd46827ee9ee25fd029848691` passed

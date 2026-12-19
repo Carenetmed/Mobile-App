@@ -160,6 +160,15 @@ void main() {
     final scheduling = _FakeSchedulingRepository();
     await _pumpDetails(tester, schedulingRepository: scheduling);
 
+    expect(find.text('30-minute appointments'), findsOneWidget);
+    expect(
+      find.text(
+        'Times are generated and rechecked by CareNet. '
+        'Appointments are 30 minutes.',
+      ),
+      findsNothing,
+    );
+
     expect(scheduling.requestableIds, <String>['pro-1']);
     expect(find.text('Professional timezone: Africa/Lagos'), findsOneWidget);
     expect(

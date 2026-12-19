@@ -2,6 +2,14 @@
 
 Slice: `APP-P1-005 - Canonical Professional Detail And Real Booking`
 
+## Patient-Facing Duration Copy
+
+The APP-READY-082 copy repair labels the existing policy as
+`30-minute appointments`, omitting the engineering explanation about generated
+and rechecked times. It does not generate times, change duration or weaken
+backend revalidation. The existing backend-time widget test protects this copy;
+test inventory is unchanged. Physical acceptance remains separate.
+
 ## Canonical journey
 
 ```text

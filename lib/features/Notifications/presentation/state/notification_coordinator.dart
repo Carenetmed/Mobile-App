@@ -39,12 +39,15 @@ class NotificationCoordinator extends ChangeNotifier
   NotificationCoordinator({
     required NotificationRepository repository,
     required NotificationInstallationStore installationStore,
-    required NotificationTransport transport,
+    NotificationTransport? transport,
+    NotificationTransport Function()? transportFactory,
     required GlobalKey<NavigatorState> navigatorKey,
     NotificationDeviceMetadataLoader? metadataLoader,
     Duration providerTimeout = const Duration(seconds: 8),
-  }) : _repository = repository,
+  }) : assert(transport != null || transportFactory != null),
+       _repository = repository,
        _installationStore = installationStore,
+       _transportFactory = transportFactory ?? (() => transport!),
        _transport = transport,
        _navigatorKey = navigatorKey,
        _providerTimeout = providerTimeout,
@@ -52,7 +55,16 @@ class NotificationCoordinator extends ChangeNotifier
 
   final NotificationRepository _repository;
   final NotificationInstallationStore _installationStore;
-  final NotificationTransport _transport;
+  final NotificationTransport Function() _transportFactory;
+  NotificationTransport? _transport;
+  Future<void>? _initialization;
+  int _transportGeneration = 0;
+  NotificationTransport? get _existingTransport => _transport;
+  NotificationTransport get _currentTransport {
+    if (_disposed) throw StateError('Notification coordinator is disposed.');
+    return _transport ??= _transportFactory();
+  }
+
   final GlobalKey<NavigatorState> _navigatorKey;
   final NotificationDeviceMetadataLoader _metadataLoader;
   final Duration _providerTimeout;
@@ -82,33 +94,70 @@ class NotificationCoordinator extends ChangeNotifier
     return result;
   }
 
-  bool get pushConfigured => _transport.isConfigured;
+  bool get pushConfigured => !_disposed && _currentTransport.isConfigured;
 
   Future<void> initialize() async {
-    if (initialized || _disposed) return;
-    initialized = true;
+    if (_disposed || initialized) return;
+    final active = _initialization;
+    if (active != null) return active;
+    final attempt = _initializeTransport();
+    _initialization = attempt;
     try {
-      await _transport
-          .initialize(
-            onForegroundMessage: _authorizeForegroundNotification,
-            onTap: handleTap,
-            onTokenRefresh: _registerCurrentInstallation,
-          )
-          .timeout(_providerTimeout);
-      if (_disposed) return;
+      await attempt;
+    } finally {
+      if (identical(_initialization, attempt)) _initialization = null;
+    }
+  }
+
+  Future<void> _initializeTransport() async {
+    if (!_observingLifecycle) {
       WidgetsBinding.instance.addObserver(this);
       _observingLifecycle = true;
-      final currentPermission = await _transport.permission().timeout(
+    }
+    NotificationTransport? transport;
+    final generation = ++_transportGeneration;
+    try {
+      transport = _currentTransport;
+      await transport
+          .initialize(
+            onForegroundMessage:
+                (id) =>
+                    generation == _transportGeneration && !_disposed
+                        ? _authorizeForegroundNotification(id)
+                        : Future<bool>.value(false),
+            onTap: (id) {
+              if (generation == _transportGeneration && !_disposed) {
+                return handleTap(id);
+              }
+              return Future<void>.value();
+            },
+            onTokenRefresh: () {
+              if (generation == _transportGeneration && !_disposed) {
+                return _registerCurrentInstallation();
+              }
+              return Future<void>.value();
+            },
+          )
+          .timeout(_providerTimeout);
+      if (_disposed || generation != _transportGeneration) return;
+      final currentPermission = await transport.permission().timeout(
         _providerTimeout,
       );
-      if (_disposed) return;
+      if (_disposed || generation != _transportGeneration) return;
       permission = currentPermission;
+      initialized = true;
+      _scheduleNonFatal(
+        'installation registration',
+        _registerCurrentInstallation,
+      );
     } catch (error) {
       if (_disposed) return;
       _debug('transport initialization failed (${error.runtimeType}).');
       permission = NotificationPermissionValue.notDetermined;
+      _transportGeneration++;
+      if (identical(_transport, transport)) _transport = null;
       try {
-        await _transport.dispose().timeout(_providerTimeout);
+        await transport?.dispose().timeout(_providerTimeout);
       } catch (_) {
         // A timed-out native initializer cannot be cancelled by this caller.
       }
@@ -190,7 +239,7 @@ class NotificationCoordinator extends ChangeNotifier
   Future<void> _registerCurrentInstallation() async {
     final session = _session;
     final generation = _sessionGeneration;
-    if (session == null || _disposed) return;
+    if (session == null || _disposed || !initialized) return;
     await _registerInstallationFor(session, generation);
   }
 
@@ -236,10 +285,16 @@ class NotificationCoordinator extends ChangeNotifier
   }
 
   Future<void> _register(AuthSessionModel session, int generation) async {
-    if (!_transport.isConfigured || !_isCurrentSession(session, generation)) {
+    if (!_isCurrentSession(session, generation)) return;
+    await initialize();
+    if (!initialized ||
+        !_isCurrentSession(session, generation) ||
+        !_currentTransport.isConfigured) {
       return;
     }
-    final endpoint = await _transport.endpoint().timeout(_providerTimeout);
+    final endpoint = await _currentTransport.endpoint().timeout(
+      _providerTimeout,
+    );
     if (!_isCurrentSession(session, generation)) return;
     if (endpoint == null || endpoint.trim().isEmpty) return;
     final metadata = await _metadataLoader().timeout(_providerTimeout);
@@ -286,7 +341,17 @@ class NotificationCoordinator extends ChangeNotifier
   }
 
   Future<NotificationPermissionValue> requestPermission() async {
-    permission = await _transport.requestPermission().timeout(_providerTimeout);
+    await initialize();
+    if (_disposed) throw StateError('Notification coordinator is disposed.');
+    if (!initialized) {
+      throw TimeoutException('Notification provider is not initialized.');
+    }
+    final transport = _currentTransport;
+    final result = await transport.requestPermission().timeout(
+      _providerTimeout,
+    );
+    if (_disposed || !identical(_transport, transport)) return permission;
+    permission = result;
     _notify();
     _scheduleNonFatal(
       'installation registration',
@@ -296,13 +361,19 @@ class NotificationCoordinator extends ChangeNotifier
   }
 
   Future<void> openPermissionSettings() async {
-    await _transport.openSettings();
+    if (_disposed) return;
+    await _currentTransport.openSettings();
   }
 
   Future<void> synchronizePermission() async {
-    if (!_transport.isConfigured) return;
+    await initialize();
+    if (_disposed || !initialized) return;
+    final transport = _currentTransport;
+    if (!transport.isConfigured) return;
     try {
-      permission = await _transport.permission().timeout(_providerTimeout);
+      final result = await transport.permission().timeout(_providerTimeout);
+      if (_disposed || !identical(_transport, transport)) return;
+      permission = result;
       _notify();
       _scheduleNonFatal(
         'installation registration',
@@ -400,8 +471,8 @@ class NotificationCoordinator extends ChangeNotifier
     try {
       // Invalidate pending presentations synchronously, without waiting for OS cleanup.
       unawaited(
-        _transport
-            .clearDisplayedNotifications()
+        _existingTransport
+            ?.clearDisplayedNotifications()
             .timeout(_providerTimeout)
             .catchError((Object _) {}),
       );
@@ -684,7 +755,10 @@ class NotificationCoordinator extends ChangeNotifier
     _sessionGeneration++;
     _session = null;
     if (_observingLifecycle) WidgetsBinding.instance.removeObserver(this);
-    unawaited(_transport.dispose().catchError((Object _) {}));
+    final transport = _transport;
+    if (transport != null) {
+      unawaited(transport.dispose().catchError((Object _) {}));
+    }
     super.dispose();
   }
 }

@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'notification_test_fakes.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test(
     'successful login binds notification lifecycle after session storage',
     () async {

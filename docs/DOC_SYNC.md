@@ -1,5 +1,17 @@
 # Documentation sync index
 
+## APP-READY-082 Notification Startup Recovery (2026-12-20)
+
+Coordinator and DI changes repair provider-timeout recovery without weakening
+failed-attempt disposal or stale callback/account guards. The existing timeout
+test is strengthened and four regression cases are added; three existing plain
+test files explicitly initialize Flutter's binding for lifecycle observation.
+Affected canonical records are AI_HANDOFF, CODEBASE_STATUS and
+PHASE_1_TRANSACTIONAL_NOTIFICATIONS. Full local tests pass1,459, up four from
+baseline1,455 without removed or disabled cases. Final analyzer reports no issues; delivery remains pending;
+no physical push or complete readiness claim is made. PR298 and its exact
+merged-integration CI50567790473 are complete and must not be repeated.
+
 ## APP-READY-082 Booking Copy (2026-12-19)
 
 The professional-detail screen shows `30-minute appointments` rather than

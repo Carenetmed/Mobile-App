@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'notification_test_fakes.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('coordinator disposal retires its transport', () {
     final transport = FakeNotificationTransport(configured: false);
     final coordinator = _coordinator(

@@ -4,6 +4,22 @@ Slice: `APP-P1-010B`
 
 Backend authority: `NOTIF-P1-010A`
 
+## Startup Recovery Within APP-READY-082
+
+Optional notification initialization remains after the first rendered frame.
+A failed or timed-out provider attempt must be retired, including its late
+callbacks, without disabling recovery for the rest of the app process. A later
+foreground permission synchronization or explicit permission request retries
+through a fresh transport. Concurrent initialization shares one attempt; a
+successful transport is retained. Foreground synchronization must not display
+an OS permission prompt. Registration continues to use the current authenticated
+session and existing backend installation-generation authority.
+
+Full local tests pass1,459 (four additions over1,455); final analyzer reports no
+issues. Delivery remains pending. This repair does not activate a provider,
+establish physical delivery, change notification preferences or domain authority,
+or replace the existing final signed-device acceptance gate.
+
 ## Product boundary
 
 CareNet notifications are durable projections of authoritative backend events.

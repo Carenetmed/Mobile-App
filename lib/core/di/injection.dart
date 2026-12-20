@@ -230,11 +230,6 @@ Future<void> configureDependencies() async {
       SecureNotificationInstallationStore.new,
     );
   }
-  if (!sl.isRegistered<NotificationTransport>()) {
-    sl.registerLazySingleton<NotificationTransport>(
-      FirebaseNotificationTransport.new,
-    );
-  }
   if (!sl.isRegistered<NotificationRepository>()) {
     sl.registerLazySingleton<NotificationRepository>(
       () => NotificationRepository(
@@ -248,7 +243,7 @@ Future<void> configureDependencies() async {
       () => NotificationCoordinator(
         repository: sl<NotificationRepository>(),
         installationStore: sl<NotificationInstallationStore>(),
-        transport: sl<NotificationTransport>(),
+        transportFactory: FirebaseNotificationTransport.new,
         navigatorKey: appNavigatorKey,
       ),
     );

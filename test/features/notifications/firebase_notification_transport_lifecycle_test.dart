@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'notification_test_fakes.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test(
     'coordinator timeout disposes transport before late initialization resumes',
     () async {

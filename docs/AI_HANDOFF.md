@@ -1,5 +1,28 @@
 # AI handoff - read this first
 
+## Active APP-READY-082 Notification Startup Recovery
+
+Base integration is `5be0bea23a8ac0c48d87be34ebf5b25800b46e52` after PR298.
+The approved readiness program requires bounded optional notification startup
+and recoverable provider failure. The base source disposed a timed-out transport
+permanently and retained `initialized=true`; permission/settings/resume could not
+restore its listeners without restarting the app. The repair stays within the same
+APP-READY-082 parent: serialize bounded initialization, retire failed attempts
+with their late callbacks, and recover using a fresh transport on a later
+explicit permission or foreground retry. Keep backend/account authority and
+session isolation unchanged. No provider activation, native/dependency changes,
+payment work, device acceptance or full-readiness completion is implied.
+
+Allowed files are notification coordinator/transport and their DI wiring,
+focused notification tests, and affected canonical handoff/status/notification
+documents. Preserve all existing tests; strengthen the timeout regression to
+prove actual retry rather than merely nonblocking startup. Full local verification
+passed all1,459 tests (1,455 baseline plus four added cases, no removed or disabled
+tests). Final analyzer reports no issues; final targeted notification/documentation
+checks pass74 (65 notification plus nine documentation). Delivery evidence remains pending. APP-READY-082 remains
+the sole NEXT parent task. Earlier focused failures were repaired through binding
+setup and registration-order corrections, not timeout or assertion weakening.
+
 ## Current Copy Repair Within APP-READY-082 (2026-12-19)
 
 Base integration is `8d8a0aad208e563e250a82105e781a50f1867251` after PR297;

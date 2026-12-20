@@ -9,26 +9,141 @@ import 'dart:async';
 import 'notification_test_fakes.dart';
 
 void main() {
-  testWidgets('provider initialization timeout remains recoverable', (
+  testWidgets(
+    'provider initialization timeout retries with a fresh transport',
+    (tester) async {
+      final first = _LateInitializingTransport();
+      final second = FakeNotificationTransport(
+        permissionValue: NotificationPermissionValue.authorized,
+      );
+      var creations = 0;
+      final store = FakeNotificationInstallationStore();
+      final coordinator = NotificationCoordinator(
+        repository: FakeNotificationRepository(),
+        installationStore: store,
+        transportFactory: () => creations++ == 0 ? first : second,
+        navigatorKey: GlobalKey<NavigatorState>(),
+        providerTimeout: const Duration(milliseconds: 10),
+      );
+      addTearDown(coordinator.dispose);
+
+      final initialization = coordinator.initialize();
+      await tester.pump(const Duration(milliseconds: 11));
+      await initialization;
+
+      expect(coordinator.initialized, isFalse);
+      expect(coordinator.permission, NotificationPermissionValue.notDetermined);
+      expect(first.disposeCalls, 1);
+
+      final retryA = coordinator.synchronizePermission();
+      final retryB = coordinator.synchronizePermission();
+      await Future.wait([retryA, retryB]);
+      expect(coordinator.initialized, isTrue);
+      expect(coordinator.permission, NotificationPermissionValue.authorized);
+      expect(creations, 2);
+      expect(second.initializeCalls, 1);
+      expect(second.disposeCalls, 0);
+      await first.completeLate();
+      expect(store.pendingNotification, isNull);
+      expect(second.permissionRequests, 0);
+      await coordinator.synchronizePermission();
+      expect(second.initializeCalls, 1);
+    },
+  );
+
+  testWidgets('throwing transport factory can recover on a later retry', (
     tester,
   ) async {
-    final transport = _NeverInitializingTransport();
+    final transport = FakeNotificationTransport();
+    var attempts = 0;
     final coordinator = NotificationCoordinator(
       repository: FakeNotificationRepository(),
       installationStore: FakeNotificationInstallationStore(),
-      transport: transport,
+      transportFactory: () {
+        if (attempts++ == 0) throw StateError('Provider unavailable');
+        return transport;
+      },
       navigatorKey: GlobalKey<NavigatorState>(),
-      providerTimeout: const Duration(milliseconds: 10),
     );
     addTearDown(coordinator.dispose);
-
-    final initialization = coordinator.initialize();
-    await tester.pump(const Duration(milliseconds: 11));
-    await initialization;
-
+    await coordinator.initialize();
+    expect(coordinator.initialized, isFalse);
+    await coordinator.synchronizePermission();
     expect(coordinator.initialized, isTrue);
+    expect(attempts, 2);
+    expect(transport.initializeCalls, 1);
+    expect(transport.permissionRequests, 0);
+  });
+
+  testWidgets('disposed coordinator never creates a replacement transport', (
+    tester,
+  ) async {
+    var creations = 0;
+    final coordinator = NotificationCoordinator(
+      repository: FakeNotificationRepository(),
+      installationStore: FakeNotificationInstallationStore(),
+      transportFactory: () {
+        creations++;
+        return FakeNotificationTransport();
+      },
+      navigatorKey: GlobalKey<NavigatorState>(),
+    );
+    coordinator.dispose();
+    expect(coordinator.pushConfigured, isFalse);
+    await coordinator.initialize();
+    await coordinator.synchronizePermission();
+    await coordinator.openPermissionSettings();
+    expect(creations, 0);
+  });
+
+  testWidgets('late permission result cannot update a disposed coordinator', (
+    tester,
+  ) async {
+    final transport = _HeldPermissionTransport();
+    final coordinator = _coordinator(
+      FakeNotificationRepository(),
+      FakeNotificationInstallationStore(),
+      transport,
+    );
+    await coordinator.initialize();
+    final request = coordinator.requestPermission();
+    await tester.pump();
+    coordinator.dispose();
+    transport.result.complete(NotificationPermissionValue.authorized);
+    await request;
     expect(coordinator.permission, NotificationPermissionValue.notDetermined);
   });
+
+  testWidgets(
+    'late failed-attempt cleanup cannot retire a recovered transport',
+    (tester) async {
+      final first = _SlowCleanupTransport();
+      final second = FakeNotificationTransport();
+      final store = FakeNotificationInstallationStore();
+      var attempts = 0;
+      final coordinator = NotificationCoordinator(
+        repository: FakeNotificationRepository(),
+        installationStore: store,
+        transportFactory: () => attempts++ == 0 ? first : second,
+        navigatorKey: GlobalKey<NavigatorState>(),
+        providerTimeout: const Duration(milliseconds: 10),
+      );
+      addTearDown(coordinator.dispose);
+      final initialization = coordinator.initialize();
+      await tester.pump(const Duration(milliseconds: 11));
+      await tester.pump(const Duration(milliseconds: 11));
+      await initialization;
+      await coordinator.synchronizePermission();
+      expect(coordinator.initialized, isTrue);
+      first.cleanup.complete();
+      await first.completeLate();
+      await tester.pump();
+      expect(second.disposeCalls, 0);
+      expect(store.pendingNotification, isNull);
+      await second.tapCallback!('current');
+      expect(store.pendingNotification, 'current');
+    },
+  );
 
   testWidgets('registers one installation with bounded non-secret metadata', (
     tester,
@@ -248,36 +363,44 @@ void main() {
   });
 }
 
-class _NeverInitializingTransport implements NotificationTransport {
-  @override
-  bool get isConfigured => true;
-
-  @override
-  Future<String?> endpoint() async => null;
+class _LateInitializingTransport extends FakeNotificationTransport {
+  final Completer<void> initialization = Completer<void>();
+  NotificationTapCallback? _lateTap;
 
   @override
   Future<void> initialize({
     required ForegroundNotificationAuthorization onForegroundMessage,
     required NotificationTapCallback onTap,
     required Future<void> Function() onTokenRefresh,
-  }) => Completer<void>().future;
+  }) {
+    initializeCalls++;
+    foregroundCallback = onForegroundMessage;
+    _lateTap = onTap;
+    tokenCallback = onTokenRefresh;
+    return initialization.future;
+  }
+
+  Future<void> completeLate() async {
+    initialization.complete();
+    await _lateTap?.call('stale');
+  }
+}
+
+class _SlowCleanupTransport extends _LateInitializingTransport {
+  final cleanup = Completer<void>();
 
   @override
-  Future<bool> openSettings() async => false;
+  Future<void> dispose() {
+    disposeCalls++;
+    return cleanup.future;
+  }
+}
+
+class _HeldPermissionTransport extends FakeNotificationTransport {
+  final result = Completer<NotificationPermissionValue>();
 
   @override
-  Future<void> clearDisplayedNotifications() async {}
-
-  @override
-  Future<void> dispose() async {}
-
-  @override
-  Future<NotificationPermissionValue> permission() async =>
-      NotificationPermissionValue.notDetermined;
-
-  @override
-  Future<NotificationPermissionValue> requestPermission() async =>
-      NotificationPermissionValue.notDetermined;
+  Future<NotificationPermissionValue> requestPermission() => result.future;
 }
 
 NotificationCoordinator _coordinator(

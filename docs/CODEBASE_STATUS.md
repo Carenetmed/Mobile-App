@@ -1,5 +1,19 @@
 # Codebase status
 
+## Notification Startup Recovery In Verification (2026-12-20)
+
+APP-READY-082 continues from integration5be0bea after PR298; its exact merged
+CI50567790473 passed. Notification startup recovery replaces the permanently
+disposed singleton after a failed bounded attempt, shares concurrent retries,
+and retains a successfully initialized transport. Foreground synchronization
+does not request OS permission. Existing account/session and installation fences
+remain authoritative. Four new regression cases cover factory failure, disposed
+factory suppression, late permission and delayed cleanup; the existing timeout
+test now proves a fresh successful retry. Existing plain test fixtures initialize
+the Flutter binding before lifecycle observation. Full local tests pass1,459
+(baseline1,455 plus four additions); final analyzer reports no issues. Delivery remains pending;
+there is no dependency/native/backend/provider/cloud or payment change.
+
 ## Current Booking Copy Repair (2026-12-19)
 
 Within APP-READY-082, professional detail replaces engineering-facing time-copy
